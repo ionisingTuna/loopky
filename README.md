@@ -8,6 +8,8 @@ shares decks with your class through one link.
 [Download on the App Store](https://apps.apple.com/app/id6818114611) ·
 [loopky.app](https://loopky.app)
 
+[Watch the 8 second promo](assets/promo.mp4)
+
 ## Features
 
 - **Spaced repetition** with Again, Hard, Good and Easy. Each button shows the interval it gives,
