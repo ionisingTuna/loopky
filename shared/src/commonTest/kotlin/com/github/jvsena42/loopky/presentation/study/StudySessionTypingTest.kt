@@ -209,11 +209,33 @@ class StudySessionTypingTest {
 
         val state = assertIs<StudySessionUiState.Reviewing>(vm.state.value)
         val phase = assertIs<TypePhase.Answering>(state.typePhase)
-        assertEquals(TypeMiss("goodbye", TypedAnswerOutcome.Wrong), phase.lastMiss)
+        assertEquals(TypeMiss("goodbye", TypedAnswerOutcome.Wrong, attempt = 1), phase.lastMiss)
         assertTrue(state.answerHidden, "a wrong answer gave the answer away")
         assertFalse(state.gradesAvailable)
         // Left in the field, so a near miss can be corrected rather than retyped.
         assertEquals("goodbye", state.typedAnswer)
+    }
+
+    @Test
+    fun checkingTheSameMissAgainCreatesANewAnnouncementAttempt() = runTest {
+        seedTypingDeck()
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onReveal()
+        vm.onAnswerChange("goodbye")
+        vm.onCheckAnswer()
+        advanceUntilIdle()
+        val first = assertIs<StudySessionUiState.Reviewing>(vm.state.value)
+        val firstMiss = assertIs<TypePhase.Answering>(first.typePhase).lastMiss
+        assertEquals(TypeMiss("goodbye", TypedAnswerOutcome.Wrong, attempt = 1), firstMiss)
+
+        vm.onCheckAnswer()
+        advanceUntilIdle()
+        val second = assertIs<StudySessionUiState.Reviewing>(vm.state.value)
+        assertEquals(firstMiss?.copy(attempt = 2), assertIs<TypePhase.Answering>(second.typePhase).lastMiss)
+        assertEquals("goodbye", second.typedAnswer)
+        assertTrue(second.answerHidden)
+        assertFalse(second.gradesAvailable)
     }
 
     @Test
