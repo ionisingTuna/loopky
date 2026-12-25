@@ -93,6 +93,40 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun whitespaceEditsKeepSettledResultsWithoutStartingAnotherSearch() = runTest {
+        discovery.peopleByQuery = mapOf("ada" to listOf(person("adapk", "Ada")))
+        discovery.decksByQuery = mapOf("ada" to listOf(testDeck(id = "d1", authorPubky = "adapk")))
+        val vm = viewModel()
+        vm.onQueryChange("ada")
+        advanceUntilIdle()
+        val settled = vm.state.value
+        assertTrue(settled.hasSearched)
+        assertEquals(1, settled.people.size)
+        assertEquals(1, settled.decks.size)
+
+        for (raw in listOf("ada ", " ada ", "ada")) {
+            vm.onQueryChange(raw)
+            assertEquals(settled.copy(query = raw), vm.state.value)
+            advanceUntilIdle()
+            assertEquals(settled.copy(query = raw), vm.state.value)
+        }
+        assertEquals(listOf("ada"), discovery.peopleQueries)
+    }
+
+    @Test
+    fun whitespaceEditsDoNotRestartTheDebounce() = runTest {
+        val vm = viewModel()
+        vm.onQueryChange("ada")
+        advanceTimeBy(SearchViewModel.DEBOUNCE_MILLIS - 1)
+        vm.onQueryChange("ada ")
+        advanceTimeBy(2)
+
+        assertEquals(listOf("ada"), discovery.peopleQueries)
+        assertEquals("ada ", vm.state.value.query)
+        assertFalse(vm.state.value.isSearching)
+    }
+
+    @Test
     fun aQueryTooShortToNarrowAnythingIsNotSent() = runTest {
         val vm = viewModel()
 
