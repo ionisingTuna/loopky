@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -68,7 +67,7 @@ class SearchViewModel(
     private val _effects = MutableSharedFlow<SearchEffect>(extraBufferCapacity = 4)
     val effects: SharedFlow<SearchEffect> = _effects.asSharedFlow()
 
-    /** What has been typed, before debouncing. Not the state's `query` — that one re-renders. */
+    /** Trimmed search key before debouncing. The state keeps the raw text for the search field. */
     private val typed = MutableStateFlow("")
 
     /** Resolved author profiles, so a re-render reuses names already in hand. */
@@ -90,9 +89,7 @@ class SearchViewModel(
         viewModelScope.launch {
             typed
                 .debounce(DEBOUNCE_MILLIS)
-                .map { it.trim() }
-                // Trimming makes trailing spaces a no-op, and the pause before a query settles is
-                // exactly when someone hits backspace and retypes the same letter.
+                // A burst of edits can end at the same search key that was already dispatched.
                 .distinctUntilChanged()
                 .collectLatest { query -> search(query) }
         }
@@ -114,9 +111,14 @@ class SearchViewModel(
         // pasted link should offer itself immediately instead of after a pause.
         val isSignInLink = SignInLinks.isIn(raw)
         val link = if (isSignInLink) null else PubkyLinks.parse(raw)
+        val query = raw.trim()
         val willSearch = link == null && !isSignInLink &&
-            raw.trim().length >= DiscoveryRepository.MIN_SEARCH_QUERY_LENGTH
+            query.length >= DiscoveryRepository.MIN_SEARCH_QUERY_LENGTH
         _state.update {
+            // A whitespace-only edit still belongs to the same search, settled or in flight.
+            if (it.query.trim() == query && it.directLink == link && it.isSignInLink == isSignInLink) {
+                return@update it.copy(query = raw)
+            }
             it.copy(
                 query = raw,
                 directLink = link,
@@ -129,7 +131,7 @@ class SearchViewModel(
                 hasSearched = false,
             )
         }
-        typed.value = raw
+        typed.value = query
     }
 
     fun onClearQuery() = onQueryChange("")
