@@ -101,6 +101,7 @@ struct StudySessionScreen: View {
             )
         }
         guard let card = uiState as? StudySessionUiStateReviewing else { return StudyViewState() }
+        let miss = (card.typePhase as? TypePhaseAnswering)?.lastMiss
         return StudyViewState(
             phase: .reviewing,
             deckTitle: card.deckTitle,
@@ -119,7 +120,8 @@ struct StudySessionScreen: View {
             speakEnabled: card.showsSpeak,
             speakPhase: card.speakPhase,
             typePhase: Self.typePhase(card.typePhase),
-            typeMissMessage: Self.missMessage(card.typePhase),
+            typeMissMessage: Self.missMessage(miss),
+            typeMissAttempt: miss.map { Int($0.attempt) },
             promptLanguage: card.reversed ? card.backLang : card.frontLang,
             deckId: card.deckId,
             authorPubky: card.authorPubky,
@@ -153,8 +155,8 @@ struct StudySessionScreen: View {
     /// The miss line names *what kind* of miss it was — a near miss is worth a different sentence
     /// from a wrong answer, because "check the accents" is a hint about what you typed rather than
     /// a verdict on the card.
-    private static func missMessage(_ phase: TypePhase) -> String? {
-        guard let answering = phase as? TypePhaseAnswering, let miss = answering.lastMiss else { return nil }
+    private static func missMessage(_ miss: TypeMiss?) -> String? {
+        guard let miss else { return nil }
         let nearMiss = miss.outcome == TypedAnswerOutcome.nearmiss
         return NSLocalizedString(nearMiss ? "study_type_near_miss" : "study_type_wrong", comment: "")
     }
@@ -327,6 +329,7 @@ struct StudyViewState {
     var speakPhase: Any?
     var typePhase: StudyTypePhase = .off
     var typeMissMessage: String?
+    var typeMissAttempt: Int?
     var promptLanguage: String?
     var deckId: String = ""
     var authorPubky: String = ""
