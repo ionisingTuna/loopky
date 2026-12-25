@@ -476,7 +476,7 @@ class StudySessionViewModel(
     fun onCheckAnswer() {
         // A check landing after the queue advanced would otherwise grade the next card's text.
         if (gradeJob?.isActive == true) return
-        if (typePhase !is TypePhase.Answering) return
+        val answering = typePhase as? TypePhase.Answering ?: return
         val expected = answerSide?.text
             ?.takeIf { AnswerMatcher.isTypable(it) } ?: return
         val typed = typedAnswer.trim()
@@ -492,7 +492,8 @@ class StudySessionViewModel(
             haptic(StudyHaptic.Warning)
             // `revealed` is deliberately untouched: a card already flipped stays flipped, still
             // showing the input — a miss changes what is said, not what is shown.
-            typePhase = TypePhase.Answering(lastMiss = TypeMiss(typed, outcome))
+            val attempt = (answering.lastMiss?.attempt ?: 0) + 1
+            typePhase = TypePhase.Answering(lastMiss = TypeMiss(typed, outcome, attempt))
         }
         emitCurrent()
     }
@@ -1154,8 +1155,9 @@ sealed interface TypePhase {
 /**
  * An attempt that was turned down, kept so the screen can say how near it came while the card stays
  * shut. [outcome] is never [TypedAnswerOutcome.Correct] — that one opens the card instead.
+ * [attempt] identifies each rejected submission on this card, even if the same text is checked again.
  */
-data class TypeMiss(val typed: String, val outcome: TypedAnswerOutcome)
+data class TypeMiss(val typed: String, val outcome: TypedAnswerOutcome, val attempt: Int)
 
 sealed interface StudySessionEffect {
     /**
