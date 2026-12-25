@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 import Shared
 
@@ -157,6 +158,10 @@ struct StudyCardView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(LoopkyColor.foregroundMuted)
                 .accessibilityIdentifier("study_type_give_up")
+        }
+        .onChange(of: state.typeMissAttempt) { _, attempt in
+            guard attempt != nil, let message = state.typeMissMessage else { return }
+            AccessibilityNotification.Announcement(message).post()
         }
     }
 
