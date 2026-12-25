@@ -2,6 +2,7 @@ package com.github.jvsena42.loopky.ui.study
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.intl.LocaleList
@@ -120,11 +124,46 @@ internal fun TypeAnswerInput(
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
         )
-        // Between the field and Check, because it is about what is still in the field. What was
-        // typed is not repeated back: it has not been cleared, so it is right there.
-        //
-        // It grows in rather than appearing: the line sits above Check, so a hard cut moves the
-        // button out from under the finger that is already reaching for it.
+        // Keep the region mounted even before the first hint. A change is announced without
+        // giving it focus, and the animated hint only adds a gap when it is visible.
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            TypeMissHint(lastMiss)
+            Button(
+                onClick = onCheck,
+                enabled = value.isNotBlank(),
+                modifier = Modifier
+                    .testTag("study_type_check")
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accentPrimary,
+                    contentColor = colors.foregroundOnAccent,
+                ),
+            ) {
+                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    text = stringResource(R.string.study_type_check),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.W700,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+        }
+        // Directly under Check, quiet next to it: the two things you can do with a card you are
+        // stuck on belong together, and the escape reads as the smaller of them.
+        GiveUpButton(onGiveUp = onGiveUp)
+    }
+}
+
+@Composable
+private fun TypeMissHint(lastMiss: TypeMiss?) {
+    val colors = LoopkyTheme.colors
+    Box(
+        modifier = Modifier
+            .testTag("study_type_miss")
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
         AnimatedVisibility(visible = lastMiss != null) {
             val outcome = lastMiss?.outcome
             Text(
@@ -135,37 +174,10 @@ internal fun TypeAnswerInput(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.W700,
                 textAlign = TextAlign.Center,
-                color = when (outcome) {
-                    TypedAnswerOutcome.NearMiss -> colors.srsHard
-                    else -> colors.srsAgain
-                },
-                modifier = Modifier.testTag("study_type_miss"),
+                color = if (outcome == TypedAnswerOutcome.NearMiss) colors.srsHard else colors.srsAgain,
+                modifier = Modifier.padding(bottom = 12.dp),
             )
         }
-        Button(
-            onClick = onCheck,
-            enabled = value.isNotBlank(),
-            modifier = Modifier
-                .testTag("study_type_check")
-                .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.accentPrimary,
-                contentColor = colors.foregroundOnAccent,
-            ),
-        ) {
-            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(
-                text = stringResource(R.string.study_type_check),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.W700,
-                modifier = Modifier.padding(start = 6.dp),
-            )
-        }
-        // Directly under Check, quiet next to it: the two things you can do with a card you are
-        // stuck on belong together, and the escape reads as the smaller of them.
-        GiveUpButton(onGiveUp = onGiveUp)
     }
 }
 
